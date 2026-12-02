@@ -6,22 +6,16 @@ namespace Yii2\Extensions\Select2\Tests;
 
 use PHPUnit\Framework\Attributes\TestWith;
 use Yii;
-use yii\base\DynamicModel;
-use yii\base\InvalidConfigException;
-use yii\web\JqueryAsset;
-use yii\web\JsExpression;
-use yii\web\View;
-use Yii2\Extensions\Select2\Select2;
-use Yii2\Extensions\Select2\Select2Asset;
-use Yii2\Extensions\Select2\Select2WidgetAsset;
-use Yii2\Extensions\Select2\Themes\Select2BS5ThemeAsset;
-use Yii2\Extensions\Select2\Themes\Select2BS6ThemeAsset;
+use yii\base\{DynamicModel, InvalidConfigException};
+use yii\web\{JqueryAsset, JsExpression, View};
+use Yii2\Extensions\Select2\{Select2, Select2Asset, Select2WidgetAsset};
+use Yii2\Extensions\Select2\Themes\{Select2BS5ThemeAsset, Select2BS6ThemeAsset};
 
 use function array_filter;
 use function array_keys;
 use function array_values;
 use function dirname;
-use function implode;
+use function is_string;
 use function preg_match;
 use function sort;
 use function str_starts_with;
@@ -55,7 +49,9 @@ final class Select2Test extends TestCase
 
     public function testModelMultipleInputUsesArrayNameAndSelectedValues(): void
     {
-        $model = new DynamicModel(['countries' => ['mx', 'ca']]);
+        $model = new DynamicModel();
+
+        $model->defineAttribute('countries', ['mx', 'ca']);
 
         $html = Select2::widget(
             [
@@ -170,6 +166,66 @@ final class Select2Test extends TestCase
         Select2::widget();
     }
 
+    public function testThrowInvalidConfigExceptionWhenNameIsClearedWithoutModel(): void
+    {
+        $widget = new Select2(['name' => 'country', 'items' => ['mx' => 'Mexico']]);
+
+        $widget->name = null;
+
+        try {
+            $widget->run();
+
+            self::fail("An 'InvalidConfigException' must be thrown.");
+        } catch (InvalidConfigException $exception) {
+            self::assertSame(
+                "Either 'name', or 'model' and 'attribute' properties must be specified.",
+                $exception->getMessage(),
+                'The exception must report the missing input name.',
+            );
+        }
+
+        self::assertSame(
+            [],
+            self::view()->assetBundles,
+            'No asset bundle must be registered.',
+        );
+        self::assertSame(
+            [],
+            self::view()->js,
+            'No initialization script must be registered.',
+        );
+    }
+
+    public function testThrowInvalidConfigExceptionWhenIdOptionIsMissing(): void
+    {
+        $widget = new Select2(['name' => 'country', 'items' => ['mx' => 'Mexico']]);
+
+        unset($widget->options['id']);
+
+        try {
+            $widget->run();
+
+            self::fail("An 'InvalidConfigException' must be thrown.");
+        } catch (InvalidConfigException $exception) {
+            self::assertSame(
+                "The 'id' option must be set before the client script is registered.",
+                $exception->getMessage(),
+                'The exception must report the missing ID option.',
+            );
+        }
+
+        self::assertSame(
+            [],
+            self::view()->assetBundles,
+            'No asset bundle must be registered.',
+        );
+        self::assertSame(
+            [],
+            self::view()->js,
+            'No initialization script must be registered.',
+        );
+    }
+
     public function testScriptInitializesThePluginWithEncodedIdAndDefaultOptions(): void
     {
         Select2::widget(['name' => 'country', 'options' => ['id' => "country:part'[]</script>"]]);
@@ -180,7 +236,7 @@ final class Select2Test extends TestCase
                 jQuery(document.getElementById("country:part\u0027[]\u003C\/script\u003E")).yiiSelect2({"language":"en-US","width":"100%"});
                 JS,
             ],
-            array_values(Yii::$app->view->js[View::POS_READY]),
+            array_values(self::js(View::POS_READY)),
             'The encoded element ID and default options must be used.',
         );
     }
@@ -201,7 +257,7 @@ final class Select2Test extends TestCase
                 jQuery(document.getElementById("country")).yiiSelect2({"width":"style","language":"de","placeholder":"Choose"});
                 JS,
             ],
-            array_values(Yii::$app->view->js[View::POS_READY]),
+            array_values(self::js(View::POS_READY)),
             'Explicit client options must override the defaults.',
         );
     }
@@ -214,7 +270,7 @@ final class Select2Test extends TestCase
 
         self::assertSame(
             ['jQuery(document.getElementById("country")).yiiSelect2({"language":"pt-BR","width":"100%"});'],
-            array_values(Yii::$app->view->js[View::POS_READY]),
+            array_values(self::js(View::POS_READY)),
             'The normalized application language must be used.',
         );
     }
@@ -241,7 +297,7 @@ final class Select2Test extends TestCase
                 jQuery(document.getElementById("country")).yiiSelect2({"matcher":function (params, data) { return data; },"language":"en-US","width":"100%"}, {"change":function () { window.changed = true; },"select2:select.app select2:unselect":function () { window.selected = true; }});
                 JS,
             ],
-            array_values(Yii::$app->view->js[View::POS_READY]),
+            array_values(self::js(View::POS_READY)),
             'Client options and events must be emitted as JavaScript functions.',
         );
     }
@@ -258,12 +314,12 @@ final class Select2Test extends TestCase
 
         self::assertArrayHasKey(
             Select2WidgetAsset::class,
-            Yii::$app->view->assetBundles,
+            self::view()->assetBundles,
             'The widget asset bundle must still be registered.',
         );
         self::assertSame(
             [],
-            Yii::$app->view->js,
+            self::view()->js,
             'Disabling client options must skip initialization scripts.',
         );
     }
@@ -273,8 +329,13 @@ final class Select2Test extends TestCase
         $first = Select2::widget(['name' => 'first', 'clientOptions' => ['placeholder' => 'First']]);
         $second = Select2::widget(['name' => 'second', 'clientOptions' => ['placeholder' => 'Second']]);
 
-        preg_match('/id="([^"]+)"/', $first, $firstId);
-        preg_match('/id="([^"]+)"/', $second, $secondId);
+        if (preg_match('/id="([^"]+)"/', $first, $firstId) !== 1) {
+            self::fail('The first select must render an ID.');
+        }
+
+        if (preg_match('/id="([^"]+)"/', $second, $secondId) !== 1) {
+            self::fail('The second select must render an ID.');
+        }
 
         self::assertNotSame(
             $firstId[1],
@@ -283,20 +344,14 @@ final class Select2Test extends TestCase
         );
         self::assertSame(
             [
-                strtr(
-                    <<<'JS'
-                    jQuery(document.getElementById("__ID__")).yiiSelect2({"placeholder":"First","language":"en-US","width":"100%"});
-                    JS,
-                    ['__ID__' => $firstId[1]],
-                ),
-                strtr(
-                    <<<'JS'
-                    jQuery(document.getElementById("__ID__")).yiiSelect2({"placeholder":"Second","language":"en-US","width":"100%"});
-                    JS,
-                    ['__ID__' => $secondId[1]],
-                ),
+                <<<JS
+                jQuery(document.getElementById("{$firstId[1]}")).yiiSelect2({"placeholder":"First","language":"en-US","width":"100%"});
+                JS,
+                <<<JS
+                jQuery(document.getElementById("{$secondId[1]}")).yiiSelect2({"placeholder":"Second","language":"en-US","width":"100%"});
+                JS,
             ],
-            array_values(Yii::$app->view->js[View::POS_READY]),
+            array_values(self::js(View::POS_READY)),
             'Each widget must retain its own client options.',
         );
     }
@@ -309,51 +364,41 @@ final class Select2Test extends TestCase
 
         self::assertSame(
             self::sorted([JqueryAsset::class, Select2Asset::class, Select2WidgetAsset::class, $bundle]),
-            self::sorted(array_keys(Yii::$app->view->assetBundles)),
+            self::sorted(array_keys(self::view()->assetBundles)),
             'Only the configured theme bundle and its dependencies must be registered.',
         );
         self::assertSame(
             [Select2Asset::class],
-            Yii::$app->view->assetBundles[$bundle]->depends,
+            self::bundle($bundle)->depends,
             'The theme bundle must depend on the Select2 assets.',
         );
         self::assertSame(
             [JqueryAsset::class],
-            Yii::$app->view->assetBundles[Select2Asset::class]->depends,
+            self::bundle(Select2Asset::class)->depends,
             'The Select2 assets must depend on jQuery.',
         );
     }
 
-    #[TestWith(['classic'])]
-    #[TestWith(['default'])]
-    #[TestWith([null])]
-    public function testOtherThemesRegisterNoThemeBundle(string|null $theme): void
+    /**
+     * @param array<string, mixed> $clientOptions
+     */
+    #[TestWith([['theme' => 'classic'], '{"theme":"classic","language":"en-US","width":"100%"}'])]
+    #[TestWith([['theme' => 'default'], '{"theme":"default","language":"en-US","width":"100%"}'])]
+    #[TestWith([[], '{"language":"en-US","width":"100%"}'])]
+    public function testOtherThemesRegisterNoThemeBundle(array $clientOptions, string $options): void
     {
-        $clientOptions = $theme === null ? [] : ['theme' => $theme];
-
         Select2::widget(['name' => 'country', 'options' => ['id' => 'country'], 'clientOptions' => $clientOptions]);
 
         self::assertSame(
             self::sorted([JqueryAsset::class, Select2Asset::class, Select2WidgetAsset::class]),
-            self::sorted(array_keys(Yii::$app->view->assetBundles)),
+            self::sorted(array_keys(self::view()->assetBundles)),
             'Built-in themes must not register a theme-specific bundle.',
         );
-
-        $script = Yii::$app->view->js[View::POS_READY];
-
-        if ($theme === null) {
-            self::assertStringNotContainsString(
-                '"theme"',
-                implode("\n", $script),
-                'The default theme must not be explicitly configured.',
-            );
-        } else {
-            self::assertStringContainsString(
-                "\"theme\":\"$theme\"",
-                implode("\n", $script),
-                'The configured built-in theme must be preserved.',
-            );
-        }
+        self::assertSame(
+            ["jQuery(document.getElementById(\"country\")).yiiSelect2($options);"],
+            array_values(self::js(View::POS_READY)),
+            'The theme must be passed to Select2 unchanged, and omitted when not configured.',
+        );
     }
 
     #[TestWith(['es-MX', 'js/i18n/es.js'])]
@@ -372,8 +417,8 @@ final class Select2Test extends TestCase
     {
         Yii::$app->language = $language;
 
-        $asset = Select2Asset::register(Yii::$app->view);
-        $asset->registerAssetFiles(Yii::$app->view);
+        $asset = Select2Asset::register(self::view());
+        $asset->registerAssetFiles(self::view());
         $expected = $translation === null ? [] : [$translation];
 
         self::assertSame(
@@ -385,7 +430,7 @@ final class Select2Test extends TestCase
         foreach ($expected as $file) {
             self::assertArrayHasKey(
                 "$asset->baseUrl/$file",
-                Yii::$app->view->jsFiles[View::POS_END],
+                self::jsFiles(View::POS_END),
                 'The selected translation file must be registered.',
             );
         }
@@ -395,8 +440,8 @@ final class Select2Test extends TestCase
     {
         Yii::$app->language = 'es-MX';
 
-        Select2Asset::register(Yii::$app->view);
-        $asset = Select2Asset::register(Yii::$app->view);
+        Select2Asset::register(self::view());
+        $asset = Select2Asset::register(self::view());
 
         self::assertSame(
             ['js/i18n/es.js'],
@@ -411,15 +456,21 @@ final class Select2Test extends TestCase
     {
         Yii::$app->language = $language;
 
-        Yii::$app->assetManager->bundles[Select2Asset::class] = [
+        $assetManager = Yii::$app->assetManager;
+        $bundles = $assetManager->bundles;
+
+        self::assertIsArray($bundles, 'Asset bundle configurations must be enabled.');
+
+        $bundles[Select2Asset::class] = [
             'sourcePath' => null,
             'basePath' => dirname(__DIR__) . '/node_modules/select2/dist',
             'baseUrl' => '/static/select2',
         ];
+        $assetManager->bundles = $bundles;
 
-        $asset = Select2Asset::register(Yii::$app->view);
+        $asset = Select2Asset::register(self::view());
 
-        $asset->registerAssetFiles(Yii::$app->view);
+        $asset->registerAssetFiles(self::view());
 
         self::assertSame(
             [$translation],
@@ -428,7 +479,7 @@ final class Select2Test extends TestCase
         );
         self::assertArrayHasKey(
             "/static/select2/$translation",
-            Yii::$app->view->jsFiles[View::POS_END],
+            self::jsFiles(View::POS_END),
             'The translation must use the predeployed asset URL.',
         );
     }
@@ -441,14 +492,19 @@ final class Select2Test extends TestCase
     private static function translations(array $files): array
     {
         return array_values(
-            array_filter($files, static fn (mixed $file): bool => str_starts_with((string) $file, 'js/i18n/')),
+            array_filter(
+                $files,
+                static fn (mixed $file): bool => is_string($file) && str_starts_with($file, 'js/i18n/'),
+            ),
         );
     }
 
     /**
-     * @param array<array-key, string> $values
+     * @template T of array-key
      *
-     * @return array<array-key, string>
+     * @param array<array-key, T> $values
+     *
+     * @return list<T>
      */
     private static function sorted(array $values): array
     {

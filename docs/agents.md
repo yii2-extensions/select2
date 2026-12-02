@@ -63,9 +63,9 @@ govern, including uncommitted changes. A lockfile may describe a different state
 
 When a matching deployment of the [shared documentation site](https://yii2-framework.github.io/docs/) provides
 `llms.txt`, read that index and fetch individual Markdown pages by appending `index.md` to their URLs. A development
-version label alone does not establish a matching source revision. Use the installed package's `docs/`, PHPDoc, source,
-and changelog when hosted guides are missing, unavailable, or describe a different revision. Both the Select2 skill and
-these guides are included in the package archive.
+version label alone does not establish a matching source revision. Use the installed package's PHPDoc, source and
+changelog when hosted guides are missing, unavailable, or describe a different revision. The package archive includes
+the Select2 skill but not these guides: read them in a source checkout, or in the repository at the installed reference.
 
 ## Verify installation and use
 
