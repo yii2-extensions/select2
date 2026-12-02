@@ -62,30 +62,30 @@ final class ShipmentForm extends Model
         return [
             // Clearing a multiple select posts '' through Yii's hidden input, not an empty array.
             [
-                'tags', 
-                'filter', 
+                'tags',
+                'filter',
                 'filter' => static fn ($value) => $value === '' ? [] : $value,
             ],
             [
-                ['country', 'city'], 
+                ['country', 'city'],
                 'required',
             ],
             [
-                'country', 
-                'in', 
+                'country',
+                'in',
                 'range' => ['mx', 'ca'],
             ],
             // A posted ID is user input, whatever the search endpoint returned: check it against the table.
             [
-                'city', 
-                'exist', 
-                'targetClass' => City::class, 
+                'city',
+                'exist',
+                'targetClass' => City::class,
                 'targetAttribute' => 'id',
             ],
             // Tags are free text, so every tag is validated; by default an empty one would skip the rule.
             [
-                'tags', 
-                'each', 
+                'tags',
+                'each',
                 'rule' => ['string', 'min' => 1, 'max' => 30, 'skipOnEmpty' => false],
             ],
         ];
@@ -107,13 +107,13 @@ echo $form
         Select2::class,
         [
             'items' => [
-                'mx' => 'Mexico', 
+                'mx' => 'Mexico',
                 'ca' => 'Canada',
             ],
             // The placeholder and the clear button need an empty option; `prompt` renders it.
             'options' => ['prompt' => ''],
             'clientOptions' => [
-                'placeholder' => 'Choose a country', 
+                'placeholder' => 'Choose a country',
                 'allowClear' => true,
             ],
         ],
@@ -162,11 +162,11 @@ echo $form
         [
             'items' => array_combine($tags, $tags),
             'options' => [
-                'multiple' => true, 
+                'multiple' => true,
                 'value' => $tags,
             ],
             'clientOptions' => [
-                'tags' => true, 
+                'tags' => true,
                 'maximumSelectionLength' => 5,
             ],
         ],
@@ -178,7 +178,7 @@ the visible selection. Clean up before replacing a Pjax fragment or removing a f
 
 ```javascript
 // Removes the Select2 instance, the handlers bound by the widget and its attribute observer.
-jQuery(document.getElementById('shipmentform-city')).yiiSelect2('destroy');
+jQuery(document.getElementById("shipmentform-city")).yiiSelect2("destroy");
 ```
 
 The [AJAX guide](https://github.com/yii2-extensions/select2/blob/main/docs/remote-data.md#search-endpoint) has the
