@@ -62,26 +62,15 @@ Thresholds, thread count and memory options live in `infection.json.dist`. CI en
 
 ## Repository quality checks
 
-Make the CLI tools used by the shared quality workflow available on `PATH`: actionlint with its ShellCheck helper,
-codespell, EditorConfig Checker, markdownlint-cli2, Prettier and yamllint. Run all checks:
+CI runs actionlint, codespell, EditorConfig Checker, markdownlint-cli2, Prettier and yamllint through the shared
+[yii2-framework/actions](https://github.com/yii2-framework/actions) quality workflow with its default configurations.
+The repository's formatting rules stay in `.editorconfig`.
 
-```bash
-composer quality
-```
-
-Each tool also has its own script:
+Make actionlint and ShellCheck available on `PATH` to lint workflows locally.
 
 ```bash
 composer actionlint
-composer codespell
-composer editorconfig-checker
-composer markdownlint
-composer prettier
-composer yamllint
 ```
-
-The linter configuration lives in `.github/linters`, and the Prettier configuration in `.prettierrc.json` and
-`.prettierignore`. CI uses the same files.
 
 ## Static analysis (PHPStan)
 
@@ -101,27 +90,17 @@ composer tests
 
 ## Workflow security checks
 
-Make zizmor and Gitleaks available on `PATH`. Audit the current workflow files with the same pedantic persona used by
-the shared security workflow:
+CI runs zizmor through the shared security workflow. The workflow also scans for secrets with Gitleaks and its default
+rules when the caller passes `GITLEAKS_LICENSE`; this repository's workflow does not pass it, so that scan is skipped
+with a notice.
+
+Make zizmor available on `PATH` to audit the workflows locally with the same pedantic persona.
 
 ```bash
 composer zizmor
 ```
 
-Scan Git history for secrets with the repository's Gitleaks configuration:
-
-```bash
-composer gitleaks
-```
-
-Run both checks. Findings make the command fail; inspect them rather than disabling the checks.
-
-```bash
-composer security
-```
-
-Zizmor needs GitHub API access for its online audits. If the tool runs offline, report that limit separately. To request
-an offline audit explicitly:
+Zizmor needs GitHub API access for its online audits. Use the offline flag to run without API access.
 
 ```bash
 composer zizmor -- --offline

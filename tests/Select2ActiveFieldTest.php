@@ -21,7 +21,10 @@ final class Select2ActiveFieldTest extends TestCase
 {
     public function testActiveFieldSuppliesClassesAndValidationState(): void
     {
-        $model = new DynamicModel(['country' => 'forged', 'regions' => ['west']]);
+        $model = new DynamicModel();
+
+        $model->defineAttribute('country', 'forged');
+        $model->defineAttribute('regions', ['west']);
 
         $model
             ->addRule('country', 'required')
@@ -91,7 +94,7 @@ final class Select2ActiveFieldTest extends TestCase
                 jQuery(document.getElementById("dynamicmodel-regions")).yiiSelect2({"language":"en-US","width":"100%"});
                 JS,
             ],
-            array_values(Yii::$app->view->js[View::POS_READY]),
+            array_values(self::js(View::POS_READY)),
             'Each field must register its expected Select2 initialization script.',
         );
     }

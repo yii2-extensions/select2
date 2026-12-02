@@ -1,3 +1,4 @@
+<!-- markdownlint-disable MD041 -->
 <p align="center">
     <a href="https://github.com/yii2-extensions/select2" target="_blank">
         <picture>
@@ -9,6 +10,7 @@
     <h1 align="center">Select2 widget</h1>
     <br>
 </p>
+<!-- markdownlint-enable MD041 -->
 
 <p align="center">
     <a href="https://github.com/yii2-extensions/select2/actions/workflows/build.yml" target="_blank">
@@ -41,11 +43,66 @@ Configure Foxy native and the asset aliases in the
 composer require --prefer-dist --prefer-stable php-forge/foxy:^0.4 yii2-extensions/select2:^0.2
 ```
 
-### Dropdown list
+### Usage
+
+A shipment form: `country` comes from a fixed list, `city` is searched remotely in a `City` ActiveRecord with `id` and
+`name`, and `tags` accepts free text.
 
 ```php
+use yii\base\Model;
+
+final class ShipmentForm extends Model
+{
+    public $country = '';
+    public $city = '';
+    public $tags = [];
+
+    public function rules(): array
+    {
+        return [
+            // Clearing a multiple select posts '' through Yii's hidden input, not an empty array.
+            [
+                'tags',
+                'filter',
+                'filter' => static fn ($value) => $value === '' ? [] : $value,
+            ],
+            [
+                ['country', 'city'],
+                'required',
+            ],
+            [
+                'country',
+                'in',
+                'range' => ['mx', 'ca'],
+            ],
+            // A posted ID is user input, whatever the search endpoint returned: check it against the table.
+            [
+                'city',
+                'exist',
+                'targetClass' => City::class,
+                'targetAttribute' => 'id',
+            ],
+            // Tags are free text, so every tag is validated. By default an empty tag, or a missing value in place of
+            // the array, would skip the rule; `skipOnEmpty` is disabled at both levels.
+            [
+                'tags',
+                'each',
+                'rule' => ['string', 'min' => 1, 'max' => 30, 'skipOnEmpty' => false],
+                'skipOnEmpty' => false,
+            ],
+        ];
+    }
+}
+```
+
+In a view with `$form` and `$model`:
+
+```php
+use yii\helpers\Url;
+use yii\web\JsExpression;
 use Yii2\Extensions\Select2\Select2;
 
+// ActiveForm supplies the label, the error node and the validation classes; the widget adds no class of its own.
 echo $form
     ->field($model, 'country')
     ->widget(
@@ -55,6 +112,7 @@ echo $form
                 'mx' => 'Mexico',
                 'ca' => 'Canada',
             ],
+            // The placeholder and the clear button need an empty option; `prompt` renders it.
             'options' => ['prompt' => ''],
             'clientOptions' => [
                 'placeholder' => 'Choose a country',
@@ -62,32 +120,78 @@ echo $form
             ],
         ],
     );
+
+// Remote search. Only the current city is rendered, when one is selected and valid: AJAX cannot recover the label
+// of a stored ID.
+$city = $model->city === null || $model->city === '' || $model->hasErrors('city')
+    ? []
+    : City::find()
+        ->select('name')
+        ->where(['id' => $model->city])
+        ->indexBy('id')
+        ->column();
+
+echo $form
+    ->field($model, 'city')
+    ->widget(
+        Select2::class,
+        [
+            'items' => $city,
+            'options' => ['prompt' => ''],
+            'clientOptions' => [
+                'placeholder' => 'Search cities',
+                'minimumInputLength' => 1,
+                'ajax' => [
+                    'url' => Url::to(['city/search']),
+                    'dataType' => 'json',
+                    'delay' => 250,
+                    // A function-valued option needs JsExpression; a plain string stays a string.
+                    'data' => new JsExpression(
+                        'function (params) { return {q: params.term || "", page: params.page || 1}; }',
+                    ),
+                ],
+            ],
+            // Handlers run on the original select and are bound once, even when the widget is initialized again.
+            'clientEvents' => ['select2:select' => 'function (event) { console.log(event.params.data.id); }'],
+        ],
+    );
+
+// `multiple` posts an array and `tags` lets the user add values. Only tags that passed validation are redisplayed,
+// as options and as the selection, so a malformed submission never reaches the renderer.
+$tags = $model->hasErrors('tags') ? [] : $model->tags;
+
+echo $form
+    ->field($model, 'tags')
+    ->widget(
+        Select2::class,
+        [
+            'items' => array_combine($tags, $tags),
+            'options' => [
+                'multiple' => true,
+                'value' => $tags,
+            ],
+            'clientOptions' => [
+                'tags' => true,
+                'maximumSelectionLength' => 5,
+            ],
+        ],
+    );
 ```
 
-### Multiple selection and tags
+Each widget initializes through the `yiiSelect2` jQuery plugin, which also mirrors labels, hints and `aria-invalid` on
+the visible selection. Clean up before replacing a Pjax fragment or removing a field:
 
-```php
-use yii\helpers\Html;
-use Yii2\Extensions\Select2\Select2;
-
-echo Html::label('Regions', 'regions');
-echo Select2::widget(
-    [
-        'name' => 'regions',
-        'items' => [
-            'north' => 'North',
-            'south' => 'South',
-        ],
-        'options' => [
-            'id' => 'regions',
-            'multiple' => true,
-            'unselect' => '',
-        ],
-    ],
-);
+```javascript
+// Removes the Select2 instance, the handlers bound by the widget and its attribute observer.
+jQuery(document.getElementById("shipmentform-city")).yiiSelect2("destroy");
 ```
 
-Set `clientOptions.tags=true` separately to allow new values, and validate them on the server.
+The [AJAX guide](https://github.com/yii2-extensions/select2/blob/main/docs/remote-data.md#search-endpoint) has the
+search endpoint and its JSON shape. The
+[Configuration Guide](https://github.com/yii2-extensions/select2/blob/main/docs/configuration.md) covers standalone
+widgets, manual initialization and focus on invalid fields, and the
+[Installation Guide](https://github.com/yii2-extensions/select2/blob/main/docs/installation.md#bootstrap-5) the optional
+`bootstrap-5` and `bootstrap-6` themes.
 
 The widget uses [Select2 4.0](https://select2.org/) and requires jQuery. Foxy installs published assets without a
 Node.js build. See the installation guide for the
@@ -137,7 +241,7 @@ The hosted documentation covers Yii 22.0. If it does not match the installed rev
 
 ## Project status
 
-[![PHPStan Level 7](https://img.shields.io/badge/PHPStan-Level%207-4F5D95.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yii2-extensions/select2/actions/workflows/static.yml)
+[![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-4F5D95.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yii2-extensions/select2/actions/workflows/static.yml)
 [![Quality](https://img.shields.io/github/actions/workflow/status/yii2-extensions/select2/quality.yml?style=for-the-badge&label=Quality&logo=github)](https://github.com/yii2-extensions/select2/actions/workflows/quality.yml)
 [![ECS](https://img.shields.io/github/actions/workflow/status/yii2-extensions/select2/ecs.yml?style=for-the-badge&label=ECS&logo=github)](https://github.com/yii2-extensions/select2/actions/workflows/ecs.yml)
 
@@ -152,18 +256,16 @@ The hosted documentation covers Yii 22.0. If it does not match the installed rev
 [![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10A37F.svg?style=for-the-badge&logo=openaigym&logoColor=white)](https://openai.com/codex)
 [![Reviewed by CodeRabbit](https://img.shields.io/badge/Reviewed%20by-CodeRabbit-FF570A.svg?style=for-the-badge&logo=coderabbit&logoColor=white)](https://www.coderabbit.ai)
 
-## Special thanks
-
-This code was initially developed by contributors at yii2-cms and hosted at
-[yii-cms/yii2-select2](https://github.com/yii-cms/yii2-select2). We thank them all. For continuity and maintenance we
-have moved a copy here.
-
 ## Our social networks
 
 [![Follow on X](https://img.shields.io/badge/-Follow%20on%20X-1DA1F2.svg?style=for-the-badge&logo=x&logoColor=white&labelColor=000000)](https://x.com/Terabytesoftw)
 [![Follow on Facebook](https://img.shields.io/badge/-Follow%20on%20Facebook-1877F2.svg?style=for-the-badge&logo=facebook&logoColor=white&labelColor=000000)](https://www.facebook.com/wilmer.arambula.9)
 [![Join our Subreddit](https://img.shields.io/badge/-Join%20our%20Subreddit-FF4500.svg?style=for-the-badge&logo=reddit&logoColor=white&labelColor=000000)](https://www.reddit.com/r/Yii2/)
 [![Join on Telegram](https://img.shields.io/badge/-Join%20on%20Telegram-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white&labelColor=000000)](https://t.me/yii_framework_in_english)
+
+## Credits
+
+Original project: [`yii-cms/yii2-select2`](https://github.com/yii-cms/yii2-select2) by the Yii CMS contributors.
 
 ## License
 
