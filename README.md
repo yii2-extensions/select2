@@ -82,11 +82,13 @@ final class ShipmentForm extends Model
                 'targetClass' => City::class,
                 'targetAttribute' => 'id',
             ],
-            // Tags are free text, so every tag is validated; by default an empty one would skip the rule.
+            // Tags are free text, so every tag is validated. By default an empty tag, or a missing value in place of
+            // the array, would skip the rule; `skipOnEmpty` is disabled at both levels.
             [
                 'tags',
                 'each',
                 'rule' => ['string', 'min' => 1, 'max' => 30, 'skipOnEmpty' => false],
+                'skipOnEmpty' => false,
             ],
         ];
     }
@@ -119,19 +121,22 @@ echo $form
         ],
     );
 
-// Remote search. Only the validated current city is rendered: AJAX cannot recover the label of a stored ID.
+// Remote search. Only the current city is rendered, when one is selected and valid: AJAX cannot recover the label
+// of a stored ID.
+$city = $model->city === null || $model->city === '' || $model->hasErrors('city')
+    ? []
+    : City::find()
+        ->select('name')
+        ->where(['id' => $model->city])
+        ->indexBy('id')
+        ->column();
+
 echo $form
     ->field($model, 'city')
     ->widget(
         Select2::class,
         [
-            'items' => $model->hasErrors('city')
-                ? []
-                : City::find()
-                    ->select('name')
-                    ->where(['id' => $model->city])
-                    ->indexBy('id')
-                    ->column(),
+            'items' => $city,
             'options' => ['prompt' => ''],
             'clientOptions' => [
                 'placeholder' => 'Search cities',
