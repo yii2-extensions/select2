@@ -7,7 +7,7 @@
             <img src="https://www.yiiframework.com/image/design/logo/yii3_full_for_light.svg" height="100" alt="Yii Framework">
         </picture>
     </a>
-    <h1 align="center">Select2 widget</h1>
+    <h1 align="center">Select2</h1>
     <br>
 </p>
 <!-- markdownlint-enable MD041 -->

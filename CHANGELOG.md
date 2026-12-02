@@ -5,10 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.2.2 Under development
+## 0.2.2 December 2, 2026
 
 - docs: align `README.md` with the standard, add Scorecard, skill contracts and prompts, restore skill discovery, exclude dev state from archives.
-- ci: update shared workflows to `v2.0.6`, add PHP `8.6`.
+- ci: update shared workflows to `v2.0.8`, add PHP `8.6`.
 - ci: use shared quality and security defaults and remove redundant local linter configuration and Composer scripts.
 
 ## 0.2.1 October 23, 2026
